@@ -1,0 +1,9 @@
+﻿Timestamp,Gear Type,Status,Corrective Action,Gear Confidence,Defect Confidence,order_id,why not saved
+2026-12-09 18:59:14.048741,Gear [2],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.807,,OR19112026120142,"duplicate key value violates unique constraint ""gear_detection_pkey"""
+2026-12-09 18:59:14.526368,Gear [3],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.938,,OR19112026120142,"duplicate key value violates unique constraint ""gear_detection_pkey"""
+2026-12-09 18:59:23.875945,Gear [1],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.79,,OR19112026120142,"duplicate key value violates unique constraint ""gear_detection_pkey"""
+2026-12-09 19:03:14.832045,Gear [1],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.815,,OR19112026120142,"null value in column ""id"" of relation ""gear_detection"" violates not-null constraint"
+2026-12-09 19:03:16.472552,Gear [2],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.931,,OR19112026120142,"null value in column ""id"" of relation ""gear_detection"" violates not-null constraint"
+2026-12-09 19:03:20.820788,Gear [1],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.913,,OR19112026120142,"null value in column ""id"" of relation ""gear_detection"" violates not-null constraint"
+2026-12-09 19:03:25.535989,Gear [3],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.748,,OR19112026120142,"null value in column ""id"" of relation ""gear_detection"" violates not-null constraint"
+2026-12-09 19:03:26.874888,Gear [1],Healthy,Approve the gear and maintain the printer to keep the process running smoothly.,0.797,,OR19112026120142,"null value in column ""id"" of relation ""gear_detection"" violates not-null constraint"

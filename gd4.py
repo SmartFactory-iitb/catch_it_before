@@ -32,17 +32,18 @@ GEAR_MODEL_PATH = os.path.join(
     "gear", "yolo11", "weights", "best.pt"
 )
 
-DEFECT_MODEL_PATH = os.path.join(
-    BASE_DIR,
-    "defect_yolo26s", "runs", "detect", "runs",
-    "gear", "yolo26", "weights", "best.pt"
-)
+# Defect/YOLO26 mode disabled.
+# DEFECT_MODEL_PATH = os.path.join(
+#     BASE_DIR,
+#     "defect_yolo26s", "runs", "detect", "runs",
+#     "gear", "yolo26", "weights", "best.pt"
+# )
 print("Running file:", os.path.abspath(__file__))
 print("Gear model:", GEAR_MODEL_PATH)
 print("Gear model exists:", os.path.exists(GEAR_MODEL_PATH))
 
-print("Defect model:", DEFECT_MODEL_PATH)
-print("Defect model exists:", os.path.exists(DEFECT_MODEL_PATH))
+# print("Defect model:", DEFECT_MODEL_PATH)
+# print("Defect model exists:", os.path.exists(DEFECT_MODEL_PATH))
 PORT = 5000
 GAP_RESET_SEC = 5                    # gear must be absent this long before the next appearance counts as a NEW gear
 CHANGE_CONFIRM_FRAMES = 5              # frames a different gear type must persist to count as a new gear
@@ -63,7 +64,7 @@ app = Flask(__name__)
 
 print("Loading models ...")
 gear_model = YOLO(GEAR_MODEL_PATH)
-defect_model = YOLO(DEFECT_MODEL_PATH)
+# defect_model = YOLO(DEFECT_MODEL_PATH)
 infer_lock = threading.Lock()
 log_lock = threading.Lock()
 LOG = []            # list of dicts (the Excel data)
@@ -106,7 +107,7 @@ def make_stats():
 @app.route("/detect", methods=["POST"])
 def detect():
     gear_conf = float(request.args.get("gear_conf", 0.5))
-    defect_conf = float(request.args.get("defect_conf", 0.5))
+    # defect_conf = float(request.args.get("defect_conf", 0.5))
     client = request.args.get("client", "dev")
 
     img = cv2.imdecode(np.frombuffer(request.data, np.uint8), cv2.IMREAD_COLOR)
@@ -114,16 +115,15 @@ def detect():
         return jsonify({"error": "bad image"}), 400
 
     gears = run_model(gear_model, img, gear_conf)
-    defects = run_model(defect_model, img, defect_conf)
+    defects = []
+    # Defect/YOLO26 inference disabled:
+    # defects = run_model(defect_model, img, defect_conf)
 
     status = "NONE"
     gear_name = None
     if gears:
         gear_name = max(gears, key=lambda g: g["conf"])["label"]
-    if defects:
-        status = "FAULTY"
-        gear_name = gear_name or "Unknown"
-    elif gears:
+    if gears:
         status = "HEALTHY"
 
     action = None       # index of the randomly chosen corrective action (None if no defect)
@@ -154,7 +154,8 @@ def detect():
 
             if st is None:
                 # new gear appeared -> record it once
-                new_action = random.randrange(len(CORRECTIVE_ACTIONS)) if status == "FAULTY" else None
+                # new_action = random.randrange(len(CORRECTIVE_ACTIONS)) if status == "FAULTY" else None
+                new_action = None
                 row = {
                     "Timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
                     "Gear Type": gear_name,
@@ -171,11 +172,12 @@ def detect():
                 st["last_seen"] = now
                 if not changed:
                     row = st["row"]
-                    if status == "FAULTY":
-                        row["Status"] = "Faulty"       # defect found later on the same gear
-                        if st.get("action") is None:   # first defect on this gear -> pick action once
-                            st["action"] = random.randrange(len(CORRECTIVE_ACTIONS))
-                            row["Corrective Action"] = CORRECTIVE_ACTIONS[st["action"]]
+                    # Defect/YOLO26 status updates disabled:
+                    # if status == "FAULTY":
+                    #     row["Status"] = "Faulty"
+                    #     if st.get("action") is None:
+                    #         st["action"] = random.randrange(len(CORRECTIVE_ACTIONS))
+                    #         row["Corrective Action"] = CORRECTIVE_ACTIONS[st["action"]]
                     if row["Gear Type"] == "Unknown" and gear_name != "Unknown":
                         row["Gear Type"] = gear_name
                     if g_conf is not None and (row["Gear Confidence"] is None or g_conf > row["Gear Confidence"]):
@@ -183,8 +185,9 @@ def detect():
                     if d_conf is not None and (row["Defect Confidence"] is None or d_conf > row["Defect Confidence"]):
                         row["Defect Confidence"] = d_conf
 
-            if status == "FAULTY":
-                action = TRACK[client].get("action")
+            # Defect/YOLO26 action disabled:
+            # if status == "FAULTY":
+            #     action = TRACK[client].get("action")
 
     return jsonify({"gears": gears, "defects": defects, "status": status,
                     "gear_name": gear_name, "stats": make_stats(),
@@ -290,10 +293,12 @@ PAGE = r"""<!DOCTYPE html>
    <button id="torchBtn" class="gray">&#128294; Flashlight: OFF</button>
    <label>Gear model confidence: <b id="gv">0.50</b></label>
    <input type="range" id="gc" min="0.05" max="0.95" step="0.05" value="0.5">
-   <label>Defect model confidence: <b id="dv">0.50</b></label>
-   <input type="range" id="dc" min="0.05" max="0.95" step="0.05" value="0.5">
+   <!-- Defect/YOLO26 confidence control disabled -->
+   <!-- <label>Defect model confidence: <b id="dv">0.50</b></label>
+   <input type="range" id="dc" min="0.05" max="0.95" step="0.05" value="0.5"> -->
+   <!-- Defect alarm controls disabled:
    <label><input type="checkbox" id="alarmOn" checked> Voice / beep alarm on defect</label>
-   <button id="testBtn" class="gray">Test alarm</button>
+   <button id="testBtn" class="gray">Test alarm</button> -->
   </div>
   <div class="card" style="margin-top:12px">
    <div class="row">
@@ -316,7 +321,7 @@ const clientId=Math.random().toString(36).slice(2,8);
 let stream=null, running=false, torchOn=false, lastAlarm=0;
 
 $('gc').oninput=e=>$('gv').textContent=(+e.target.value).toFixed(2);
-$('dc').oninput=e=>$('dv').textContent=(+e.target.value).toFixed(2);
+// $('dc').oninput=e=>$('dv').textContent=(+e.target.value).toFixed(2);
 
 // ---------- camera permission + device list ----------
 async function init(){
@@ -372,7 +377,7 @@ async function loop(){
     grab.width=w; grab.height=h; grab.getContext('2d').drawImage(video,0,0,w,h);
     const blob=await new Promise(r=>grab.toBlob(r,'image/jpeg',0.7));
     try{
-      const url=`/detect?gear_conf=${$('gc').value}&defect_conf=${$('dc').value}&client=${clientId}`;
+      const url=`/detect?gear_conf=${$('gc').value}&client=${clientId}`;
       const res=await fetch(url,{method:'POST',body:blob});
       render(await res.json());
     }catch(e){ $('msg').textContent='Server connection problem...'; }
@@ -396,10 +401,12 @@ function render(d){
     const t=`${o.label} ${(o.conf*100).toFixed(0)}%`, tw=c.measureText(t).width+8;
     c.fillStyle=color; c.fillRect(X,Math.max(0,Y-20),tw,20); c.fillStyle='#000'; c.fillText(t,X+4,Math.max(14,Y-5));
   });
-  draw(d.gears,'#22c55e'); draw(d.defects,'#ef4444');
+  draw(d.gears,'#22c55e');
+  // draw(d.defects,'#ef4444'); // Defect/YOLO26 overlay disabled
 
-  if(d.status==='FAULTY'){ setBanner(`FAULTY GEAR - ${d.gear_name} - DEFECT DETECTED`,'bad',(d.action!=null&&d.actions)?d.actions[d.action]:''); alarm(); }
-  else if(d.status==='HEALTHY') setBanner(`HEALTHY - ${d.gear_name}`,'ok',d.healthy_action);
+  // Defect/YOLO26 status and alarm disabled:
+  // if(d.status==='FAULTY'){ setBanner(`FAULTY GEAR - ${d.gear_name} - DEFECT DETECTED`,'bad',(d.action!=null&&d.actions)?d.actions[d.action]:''); alarm(); }
+  if(d.status==='HEALTHY') setBanner(`HEALTHY - ${d.gear_name}`,'ok',d.healthy_action);
   else setBanner('No gear detected','');
 
   const s=d.stats; $('sT').textContent=s.total; $('sH').textContent=s.healthy; $('sF').textContent=s.faulty;
@@ -407,18 +414,18 @@ function render(d){
   $('recent').innerHTML=s.recent.map(r=>`<tr><td>${r.Timestamp.slice(11)}</td><td>${r['Gear Type']}</td><td class="${r.Status==='Healthy'?'h':'f'}">${r.Status}</td><td>${r['Corrective Action']==='None'?'-':r['Corrective Action']}</td></tr>`).join('');
 }
 
-// ---------- alarm ----------
-function beep(){
-  try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();
-  o.type='square';o.frequency.value=880;g.gain.value=0.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+0.3);}catch(e){}
-}
-function alarm(force){
-  if(!force && !$('alarmOn').checked) return;
-  const now=Date.now(); if(!force && now-lastAlarm<3000) return; lastAlarm=now;
-  beep();
-  if('speechSynthesis' in window){ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance('Defect detected')); }
-}
-$('testBtn').onclick=()=>alarm(true);
+// ---------- defect alarm disabled ----------
+// function beep(){
+//   try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();
+//   o.type='square';o.frequency.value=880;g.gain.value=0.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+0.3);}catch(e){}
+// }
+// function alarm(force){
+//   if(!force && !$('alarmOn').checked) return;
+//   const now=Date.now(); if(!force && now-lastAlarm<3000) return; lastAlarm=now;
+//   beep();
+//   if('speechSynthesis' in window){ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance('Defect detected')); }
+// }
+// $('testBtn').onclick=()=>alarm(true);
 
 // ---------- Excel download (fetched as a blob so it is not blocked on the self-signed https page) ----------
 $('dlBtn').onclick=async()=>{
